@@ -1798,12 +1798,6 @@ static void dwc3_get_properties(struct dwc3 *dwc)
 
 	dwc->sysdev_is_parent = device_property_read_bool(dev,
 				"linux,sysdev_is_parent");
-	if (dwc->sysdev_is_parent)
-		dwc->sysdev = dwc->dev->parent;
-	else
-		dwc->sysdev = dwc->dev;
-
-	dwc->sys_wakeup = device_may_wakeup(dwc->sysdev);
 
 	dwc->has_lpm_erratum = device_property_read_bool(dev,
 				"snps,has-lpm-erratum");
@@ -1839,9 +1833,6 @@ static void dwc3_get_properties(struct dwc3 *dwc)
 				&tx_max_burst_prd);
 	device_property_read_u16(dev, "num-hc-interrupters",
 				 &num_hc_interrupters);
-	/* DWC3 core allowed to have a max of 8 interrupters */
-	if (num_hc_interrupters > 8)
-		num_hc_interrupters = 8;
 
 	dwc->do_fifo_resize = device_property_read_bool(dev,
 							"tx-fifo-resize");
@@ -2038,6 +2029,10 @@ static void dwc3_check_params(struct dwc3 *dwc)
 			break;
 		}
 	}
+
+	/* DWC3 core allowed to have a max of 8 interrupters */
+	if (dwc->num_hc_interrupters > 8)
+		dwc->num_hc_interrupters = 8;
 }
 
 static struct extcon_dev *dwc3_get_extcon(struct dwc3 *dwc)
@@ -2352,8 +2347,14 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
 	dwc->regs_size	= resource_size(&dwc_res);
 
 	dwc3_get_properties(dwc);
-
 	dwc3_get_software_properties(dwc, &data->properties);
+
+	if (dwc->sysdev_is_parent)
+		dwc->sysdev = dwc->dev->parent;
+	else
+		dwc->sysdev = dwc->dev;
+
+	dwc->sys_wakeup = device_may_wakeup(dwc->sysdev);
 
 	spin_lock_init(&dwc->lock);
 
